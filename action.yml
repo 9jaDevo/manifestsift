@@ -1,0 +1,48 @@
+name: ManifestSift
+description: Offline security scanner for MCP configs and Agent Skills
+author: Ajay Prakash
+branding:
+  icon: shield
+  color: red
+inputs:
+  path:
+    description: Directory or file to scan
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail when a finding at/above this severity exists: critical|high|medium|low|never"
+    required: false
+    default: "high"
+  exclude:
+    description: Comma-separated relative paths/prefixes to skip
+    required: false
+    default: ""
+  sarif-file:
+    description: If set, write SARIF 2.1.0 output to this file (for GitHub code scanning)
+    required: false
+    default: ""
+  version:
+    description: manifestsift npm version to run
+    required: false
+    default: "latest"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - shell: bash
+      env:
+        MS_PATH: ${{ inputs.path }}
+        MS_FAIL_ON: ${{ inputs.fail-on }}
+        MS_EXCLUDE: ${{ inputs.exclude }}
+        MS_SARIF_FILE: ${{ inputs.sarif-file }}
+        MS_VERSION: ${{ inputs.version }}
+      run: |
+        args=(scan "$MS_PATH" --fail-on "$MS_FAIL_ON")
+        if [ -n "$MS_EXCLUDE" ]; then args+=(--exclude "$MS_EXCLUDE"); fi
+        if [ -n "$MS_SARIF_FILE" ]; then
+          npx --yes "manifestsift@$MS_VERSION" "${args[@]}" --sarif > "$MS_SARIF_FILE"
+        else
+          npx --yes "manifestsift@$MS_VERSION" "${args[@]}"
+        fi
