@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: node --experimental-strip-types src/cli.ts scan examples/safe
+      - name: Malicious example must fail scan
+        run: |
+          set +e
+          node --experimental-strip-types src/cli.ts scan examples/malicious
+          test $? -eq 1
