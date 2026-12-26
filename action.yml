@@ -21,10 +21,6 @@ inputs:
     description: If set, write SARIF 2.1.0 output to this file (for GitHub code scanning)
     required: false
     default: ""
-  version:
-    description: manifestsift npm version to run
-    required: false
-    default: "latest"
 runs:
   using: composite
   steps:
@@ -37,12 +33,11 @@ runs:
         MS_FAIL_ON: ${{ inputs.fail-on }}
         MS_EXCLUDE: ${{ inputs.exclude }}
         MS_SARIF_FILE: ${{ inputs.sarif-file }}
-        MS_VERSION: ${{ inputs.version }}
       run: |
         args=(scan "$MS_PATH" --fail-on "$MS_FAIL_ON")
         if [ -n "$MS_EXCLUDE" ]; then args+=(--exclude "$MS_EXCLUDE"); fi
         if [ -n "$MS_SARIF_FILE" ]; then
-          npx --yes "manifestsift@$MS_VERSION" "${args[@]}" --sarif > "$MS_SARIF_FILE"
+          node --experimental-strip-types "$GITHUB_ACTION_PATH/src/cli.ts" "${args[@]}" --sarif > "$MS_SARIF_FILE"
         else
-          npx --yes "manifestsift@$MS_VERSION" "${args[@]}"
+          node --experimental-strip-types "$GITHUB_ACTION_PATH/src/cli.ts" "${args[@]}"
         fi
