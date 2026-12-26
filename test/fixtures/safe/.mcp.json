@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "docs": {
+      "url": "https://mcp.example.com/sse"
+    },
+    "filesystem": {
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem@2025.8.21",
+        "/home/user/projects/demo"
+      ],
+      "command": "npx"
+    }
+  }
+}
