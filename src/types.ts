@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type Severity = "critical" | "high" | "medium" | "low";
 export type FileKind = "mcp-config" | "skill" | "other";
 
@@ -12,6 +14,8 @@ export interface Finding {
   recommendation: string;
   /** Remediation guidance — same text as recommendation, explicit for consumers. */
   remediation: string;
+  /** Stable fingerprint (rule + file + normalised redacted evidence). */
+  fingerprint: string;
 }
 
 export interface ScanFile {
@@ -39,6 +43,13 @@ export interface ScanResult {
   summary: Record<Severity, number>;
   /** Non-fatal problems, e.g. an MCP config that is not valid JSON (still text-scanned). */
   warnings: string[];
+  /** Findings suppressed by a baseline file. */
+  suppressed: Finding[];
+  suppressedCount: number;
+  /** Findings suppressed by inline manifestsift-ignore comments, with reasons. */
+  ignored: Array<{ ruleId: string; file: string; line: number; reason: string }>;
+  /** Stale/expired baseline entry warnings. */
+  baselineWarnings: string[];
 }
 
 export const SEVERITY_RANK: Record<Severity, number> = {
@@ -62,11 +73,19 @@ export function lines(content: string): Array<[number, string]> {
   return content.split(/\r?\n/).map((text, i) => [i + 1, text]);
 }
 
+/** Stable fingerprint for baselines: rule + file + normalised redacted evidence. */
+export function fingerprintFor(ruleId: string, file: string, evidence: string): string {
+  const normalised = evidence.replace(/\s+/g, " ").trim();
+  return createHash("sha256").update(`${ruleId}\0${file}\0${normalised}`).digest("hex");
+}
+
 export function makeFinding(rule: Rule, file: ScanFile, line: number, evidence: string): Finding {
+  const redacted = redact(evidence.trim());
   return {
     ruleId: rule.id, severity: rule.severity, title: rule.title,
-    file: file.path, line, evidence: redact(evidence.trim()),
+    file: file.path, line, evidence: redacted,
     recommendation: rule.recommendation,
     remediation: rule.recommendation,
+    fingerprint: fingerprintFor(rule.id, file.path, redacted),
   };
 }

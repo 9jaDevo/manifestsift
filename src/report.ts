@@ -13,7 +13,15 @@ export function formatReport(result: ScanResult): string {
     "",
   ];
   for (const warning of result.warnings) lines.push(`⚠️  ${warning}`);
-  if (result.warnings.length > 0) lines.push("");
+  for (const warning of result.baselineWarnings) lines.push(`⚠️  ${warning}`);
+  if (result.warnings.length > 0 || result.baselineWarnings.length > 0) lines.push("");
+  if (result.suppressedCount > 0) {
+    lines.push(`Suppressed by baseline: ${result.suppressedCount} finding(s)`);
+  }
+  for (const ig of result.ignored) {
+    lines.push(`Ignored inline: ${ig.ruleId} ${ig.file}:${ig.line} — ${ig.reason}`);
+  }
+  if (result.suppressedCount > 0 || result.ignored.length > 0) lines.push("");
   if (result.filesScanned === 0) {
     lines.push("No MCP configs (mcp.json, .mcp.json, claude_desktop_config.json, …) or SKILL.md files found.");
   }

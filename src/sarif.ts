@@ -34,6 +34,7 @@ export function formatSarif(result: ScanResult): string {
               shortDescription: { text: rule.title },
               fullDescription: { text: rule.recommendation },
               help: { text: `Remediation: ${rule.recommendation}` },
+              helpUri: `https://github.com/Ajayprakashk7/manifestsift/blob/main/docs/rules.md#${rule.id.toLowerCase()}`,
               defaultConfiguration: { level: LEVEL[rule.severity] },
               properties: {
                 severity: rule.severity,
@@ -70,6 +71,9 @@ export function formatSarif(result: ScanResult): string {
           filesScanned: result.filesScanned,
           summary: result.summary,
           warnings: result.warnings,
+          baselineWarnings: result.baselineWarnings,
+          suppressedCount: result.suppressedCount,
+          ignored: result.ignored,
         },
       },
     ],

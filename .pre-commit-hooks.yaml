@@ -1,0 +1,8 @@
+- id: manifestsift
+  name: ManifestSift
+  description: Offline security scanner for MCP configs and Agent Skills
+  entry: manifestsift scan
+  language: node
+  pass_filenames: false
+  always_run: true
+  files: '(^|/)(mcp\.json|\.mcp\.json|claude_desktop_config\.json|mcp_config\.json|SKILL\.md)$|(^|/)skills/[^/]+/[^/]+\.md$'

@@ -1,6 +1,6 @@
 {
   "name": "manifestsift",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline security scanner for MCP configs and Agent Skills",
   "author": "Ajay Prakash",
   "license": "MIT",
@@ -20,7 +20,9 @@
     "dist",
     "README.md",
     "LICENSE",
-    "action.yml"
+    "action.yml",
+    "docs/rules.md",
+    ".pre-commit-hooks.yaml"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

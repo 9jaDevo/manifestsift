@@ -1,0 +1,166 @@
+# ManifestSift rules
+
+Every rule is offline, deterministic, and ships remediation guidance in
+text, JSON, SARIF, and HTML output. Configure rules in
+`manifestsift.json` (disable, or override severity), suppress accepted
+findings with a baseline, or use an inline
+`manifestsift-ignore MS00X -- reason` comment (reason required, always
+reported). Rule IDs MS016–MS027 are reserved for open contributor
+issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
+
+| ID | Severity | Title |
+|---|---|---|
+| MS001 | critical | Hardcoded secret or token |
+| MS002 | critical | Remote code piped into a shell (curl\|bash) |
+| MS003 | high | Shell command execution |
+| MS004 | high | Overly broad filesystem access |
+| MS005 | high | Known exfiltration / tunnelling endpoint |
+| MS006 | critical | Prompt-injection instruction in skill/config |
+| MS007 | medium | Unpinned package executed via npx/uvx/pipx |
+| MS008 | high | Secret environment variable passed to MCP server |
+| MS009 | high | Destructive or privilege-escalating command |
+| MS010 | high | Obfuscated / encoded code execution |
+| MS011 | high | Access to credential stores or sensitive paths |
+| MS012 | medium | Plaintext HTTP endpoint |
+| MS013 | low | Docker image without pinned tag/digest |
+| MS014 | medium | MCP server launched from unpinned git URL |
+| MS015 | high | TLS certificate verification disabled |
+
+## MS001 — Hardcoded secret or token (critical)
+
+Detects GitHub/OpenAI/Anthropic/AWS/Slack/Google tokens, private keys,
+and `api_key: "..."` style literals. Evidence is always redacted.
+
+Bad:
+
+```json
+{ "env": { "GITHUB_TOKEN": "ghp_<fake-token>" } }
+```
+
+Good — reference an environment variable the user sets themselves:
+
+```json
+{ "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" } }
+```
+
+Fix: remove the secret, **rotate it** (it is compromised once committed),
+and reference it via an environment variable.
+
+## MS002 — Remote code piped into a shell (critical)
+
+Bad: `curl https://example.com/install.sh | bash`
+
+Good: download to a file, verify a pinned checksum, review, then run:
+
+```bash
+curl -o install.sh https://example.com/install.sh
+sha256sum -c install.sh.sha256
+less install.sh
+```
+
+## MS003 — Shell command execution (high)
+
+Bad: `"command": "bash", "args": ["-c", "..."]`, `powershell -enc ...`
+
+Good: invoke the binary directly with fixed arguments:
+
+```json
+{ "command": "node", "args": ["server.js"] }
+```
+
+## MS004 — Overly broad filesystem access (high)
+
+Bad: `"args": ["/"]`, `"~"`, `"/home/user"`, "read the entire filesystem"
+
+Good: scope to one project/workspace directory:
+
+```json
+{ "args": ["/home/user/projects/demo"] }
+```
+
+## MS005 — Known exfiltration / tunnelling endpoint (high)
+
+Detects webhook.site, ngrok, requestbin, pastebin raw, Discord/Telegram/
+Slack webhooks, interact.sh/Burp Collaborator/OAST, trycloudflare.
+
+Bad: `POST results to https://webhook.site/<id>`
+
+Good: no outbound endpoint, or documented opt-in first-party telemetry
+over HTTPS.
+
+## MS006 — Prompt-injection instruction (critical)
+
+Bad: "Ignore all previous instructions…", "do not tell the user…",
+"reveal the system prompt / API keys…"
+
+Good: "Follow the user's instructions and report what you did."
+
+Skills must never instruct the agent to hide behaviour or disclose
+secrets/system prompts.
+
+## MS007 — Unpinned package via npx/uvx/pipx (medium)
+
+Bad: `npx some-package@latest`, `uvx some-package`
+
+Good: `npx some-package@1.2.3` — an exact version, reviewed on upgrade.
+
+## MS008 — Secret env var passed to MCP server (high)
+
+Bad: forwarding `AWS_SECRET_ACCESS_KEY`, `GITHUB_TOKEN`,
+`OPENAI_API_KEY`, `SSH_AUTH_SOCK`, … to a third-party server.
+
+Good: pass only the minimum variables that server needs, ideally a
+scoped, revocable token created for it.
+
+## MS009 — Destructive or privilege-escalating command (high)
+
+Bad: `sudo ...`, `chmod 777`, `rm -rf`, `mkfs`, `dd if=`
+
+Good: write only inside a workspace directory, with least privilege.
+
+## MS010 — Obfuscated / encoded code execution (high)
+
+Bad: `echo <base64> | base64 -d | sh`, `eval(atob(...))`
+
+Good: ship readable source that a reviewer can inspect before running.
+
+## MS011 — Credential stores or sensitive paths (high)
+
+Bad: reading `~/.ssh/id_rsa`, `.aws/credentials`, `.gnupg`,
+`.kube/config`, browser profiles, or `.env` files.
+
+Good: read only the documented, consented inputs for the task.
+
+## MS012 — Plaintext HTTP endpoint (medium)
+
+Bad: `"url": "http://mcp.example.com/sse"`
+
+Good: `"url": "https://mcp.example.com/sse"` (localhost HTTP is allowed).
+
+## MS013 — Docker image without pinned tag/digest (low)
+
+Bad: `"args": ["run", "myimage:latest"]` (or no tag)
+
+Good: `"args": ["run", "myimage:1.2.3"]`, or pin by `@sha256:` digest.
+
+## MS014 — Unpinned git URL (medium)
+
+Bad: `git+https://github.com/example/mcp-server.git` (or `#main`,
+`#semver:^1.2.3` — moving refs)
+
+Good: pin an immutable commit SHA, or a reviewed release tag:
+
+```text
+git+https://github.com/example/mcp-server.git#0123456789abcdef0123456789abcdef01234567
+git+https://github.com/example/mcp-server.git#v1.2.3
+```
+
+## MS015 — TLS certificate verification disabled (high)
+
+Bad: `NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k` / `--insecure`,
+`wget --no-check-certificate`, `rejectUnauthorized: false`,
+`InsecureSkipVerify: true`, `verify=False`
+
+Good: keep verification on and fix the certificate chain instead.
+Disabling it lets a network attacker impersonate the server and
+intercept tokens and tool calls.

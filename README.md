@@ -28,6 +28,9 @@ node --experimental-strip-types src/cli.ts scan ~/.cursor    # scan a config dir
 node --experimental-strip-types src/cli.ts scan . --json     # machine-readable
 node --experimental-strip-types src/cli.ts scan . --sarif > manifestsift.sarif
 node --experimental-strip-types src/cli.ts scan . --fail-on medium
+node --experimental-strip-types src/cli.ts scan . --html report.html
+node --experimental-strip-types src/cli.ts scan . --changed-only   # git-changed files only
+node --experimental-strip-types src/cli.ts baseline .               # accept current findings
 ```
 
 Exit codes: `0` clean/below threshold · `1` findings at/above `--fail-on`
@@ -94,7 +97,85 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 | MS015 | 🟠 high | TLS certificate verification disabled (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k`, `rejectUnauthorized: false`, …) |
 
 Rules live in `src/rules/` as small modules — adding one is a great first PR.
+Full per-rule documentation with bad/good examples: [docs/rules.md](docs/rules.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Configuration
+
+Drop a `manifestsift.json` (or `.manifestsift.json`) in your repo root —
+it is discovered by walking up from the scan path. CLI flags override it.
+An invalid config is a hard error (exit 2), never silently ignored.
+
+```json
+{
+  "rules": {
+    "MS007": false,
+    "MS012": { "severity": "high" }
+  },
+  "exclude": ["examples/**", "test/fixtures"],
+  "failOn": "medium",
+  "baseline": "manifestsift-baseline.json",
+  "baselineExpiryDays": 90
+}
+```
+
+`exclude` entries are path prefixes or globs (`*`, `**`, `?`).
+Use `--config <file>` for an explicit config or `--no-config` to ignore
+discovery.
+
+## Baseline: fail only on new findings
+
+Adopting ManifestSift on an existing repo? Fingerprint today's findings
+(rule + file + hash of the redacted evidence — no secrets are stored),
+commit the baseline, and CI then fails only on **new** findings:
+
+```bash
+node --experimental-strip-types src/cli.ts baseline .
+git add manifestsift-baseline.json
+```
+
+Scans auto-apply `manifestsift-baseline.json` in the scan root (or the
+config `baseline` path; `--baseline <file>` / `--no-baseline` override).
+Suppressed counts are reported. Entries that no longer match (stale) or
+are older than `baselineExpiryDays` (default 90) produce warnings;
+`--strict-baseline` turns those warnings into exit 1 so baselines get
+re-reviewed instead of rotting.
+
+## Inline ignores
+
+Suppress one finding where it lives — a reason is required and every
+applied ignore is reported in the output:
+
+```markdown
+<!-- manifestsift-ignore MS007 -- version pinned by the platform image -->
+npx internal-tool@latest
+```
+
+On the same line as a finding it covers that line; on its own comment
+line it covers the next non-empty line. An ignore without `-- reason`
+is not applied and is reported as a warning.
+
+## Reports and fast CI
+
+- `--html report.html` writes a self-contained HTML report (no external
+  assets): summary, findings grouped by severity and rule, remediation,
+  baseline/inline-ignore accounting. All content is escaped.
+- `--changed-only [--ref <ref>]` scans only files changed vs a git ref
+  (default `HEAD`, via `git diff --name-only`) for fast pull-request CI.
+  Outside a git repository it fails clearly with exit 2.
+
+## pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/Ajayprakashk7/manifestsift
+    rev: v0.3.0
+    hooks:
+      - id: manifestsift
+```
+
+The hook scans the repository (config and baseline honoured) whenever
+an MCP config or skill file changes.
 
 ## Example
 
@@ -118,7 +199,7 @@ dangerous sample (fake secret) for demos and tests.
 Once the npm package is published:
 
 ```ts
-import { scan, formatReport, formatSarif } from "manifestsift";
+import { scan, formatReport, formatSarif, formatHtml } from "manifestsift";
 const result = await scan(".");
 console.log(formatReport(result));
 ```

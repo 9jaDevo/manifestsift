@@ -8,7 +8,7 @@ The easiest, most valuable contribution is a **new detection rule** or a
 ```bash
 git clone https://github.com/Ajayprakashk7/manifestsift.git
 cd manifestsift
-npm test                                   # node:test (40+ cases), no install needed on Node ≥ 22
+npm test                                   # node:test, no install needed on Node ≥ 22
 npm run scan -- examples/malicious         # demo scan
 npm run scan -- examples/safe              # should be clean
 ```
@@ -21,7 +21,7 @@ npm run scan -- examples/safe              # should be clean
    import { lines, makeFinding, type Rule } from "../types.ts";
 
    export const myRule: Rule = {
-     id: "MS018",               // next unreserved ID — check src/rules/index.ts and open issues
+     id: "MS028",               // MS016–MS027 are reserved for open issues #5–#16; check open issues first
      severity: "high",          // critical | high | medium | low
      title: "Short, specific title",
      recommendation: "Remediation: what the user should do instead.",
@@ -41,7 +41,7 @@ npm run scan -- examples/safe              # should be clean
    assert the rule ID in `test/manifestsift.test.ts`, plus a positive and a
    negative (near-miss) unit case for the rule. Add a near-miss line to
    `test/fixtures/safe/` if false positives are plausible.
-4. Add a row to the rule table in `README.md`.
+4. Add a row to the rule table in `README.md` and a section with bad/good examples in `docs/rules.md`.
 5. `npm test` must pass; the safe fixture must stay at zero findings.
 
 ## Ground rules

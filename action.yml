@@ -14,13 +14,37 @@ inputs:
     required: false
     default: "high"
   exclude:
-    description: Comma-separated relative paths/prefixes to skip
+    description: Comma-separated relative paths/prefixes/globs to skip
     required: false
     default: ""
   sarif-file:
     description: If set, write SARIF 2.1.0 output to this file (for GitHub code scanning)
     required: false
     default: ""
+  html-file:
+    description: If set, also write a self-contained HTML report to this file
+    required: false
+    default: ""
+  config:
+    description: Explicit manifestsift.json config path (default: discover by walking up from path)
+    required: false
+    default: ""
+  baseline:
+    description: Baseline file to suppress accepted findings (default: manifestsift-baseline.json in path, when present)
+    required: false
+    default: ""
+  strict-baseline:
+    description: "Fail when the baseline has stale or expired entries: true|false"
+    required: false
+    default: "false"
+  changed-only:
+    description: "Scan only files changed vs ref (needs a git checkout with history): true|false"
+    required: false
+    default: "false"
+  ref:
+    description: Git ref for changed-only
+    required: false
+    default: "HEAD"
 runs:
   using: composite
   steps:
@@ -33,9 +57,20 @@ runs:
         MS_FAIL_ON: ${{ inputs.fail-on }}
         MS_EXCLUDE: ${{ inputs.exclude }}
         MS_SARIF_FILE: ${{ inputs.sarif-file }}
+        MS_HTML_FILE: ${{ inputs.html-file }}
+        MS_CONFIG: ${{ inputs.config }}
+        MS_BASELINE: ${{ inputs.baseline }}
+        MS_STRICT_BASELINE: ${{ inputs.strict-baseline }}
+        MS_CHANGED_ONLY: ${{ inputs.changed-only }}
+        MS_REF: ${{ inputs.ref }}
       run: |
         args=(scan "$MS_PATH" --fail-on "$MS_FAIL_ON")
         if [ -n "$MS_EXCLUDE" ]; then args+=(--exclude "$MS_EXCLUDE"); fi
+        if [ -n "$MS_HTML_FILE" ]; then args+=(--html "$MS_HTML_FILE"); fi
+        if [ -n "$MS_CONFIG" ]; then args+=(--config "$MS_CONFIG"); fi
+        if [ -n "$MS_BASELINE" ]; then args+=(--baseline "$MS_BASELINE"); fi
+        if [ "$MS_STRICT_BASELINE" = "true" ]; then args+=(--strict-baseline); fi
+        if [ "$MS_CHANGED_ONLY" = "true" ]; then args+=(--changed-only --ref "$MS_REF"); fi
         if [ -n "$MS_SARIF_FILE" ]; then
           node --experimental-strip-types "$GITHUB_ACTION_PATH/src/cli.ts" "${args[@]}" --sarif > "$MS_SARIF_FILE"
         else

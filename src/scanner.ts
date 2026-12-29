@@ -2,6 +2,10 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
 import type { FileKind, ScanFile, ScanResult, Severity } from "./types.ts";
 import { rules } from "./rules/index.ts";
+import { isExcluded } from "./glob.ts";
+import { ruleEnabled, ruleSeverityOverride, type ManifestSiftConfig } from "./config.ts";
+import { applyBaseline, type BaselineFile } from "./baseline.ts";
+import { applyInlineIgnores } from "./ignore.ts";
 
 const MCP_NAMES = new Set([
   "mcp.json", ".mcp.json", "claude_desktop_config.json", "mcp_config.json",
@@ -20,20 +24,18 @@ export function classify(relPath: string): FileKind | null {
   return null;
 }
 
-function isExcluded(relPosix: string, excludes: string[]): boolean {
-  return excludes.some((ex) => relPosix === ex || relPosix.startsWith(ex.replace(/\/?$/, "/")));
-}
-
 export async function collectFiles(
-  root: string, excludes: string[] = [],
+  root: string, excludes: string[] = [], onlyFiles?: string[],
 ): Promise<ScanFile[]> {
   const out: ScanFile[] = [];
   const rootStat = await stat(root);
+  const only = onlyFiles ? new Set(onlyFiles.map((p) => p.split(sep).join("/"))) : null;
 
   const consider = async (abs: string) => {
     const rel = relative(rootStat.isDirectory() ? root : join(root, ".."), abs).split(sep).join("/");
     const kind = classify(rel);
     if (!kind || isExcluded(rel, excludes)) return;
+    if (only && !only.has(rel)) return;
     const info = await stat(abs);
     if (info.size > MAX_BYTES) return;
     out.push({ path: rel, kind, content: await readFile(abs, "utf8") });
@@ -48,7 +50,7 @@ export async function collectFiles(
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (entry.isSymbolicLink()) {
-        continue; // never follow links: avoids cycles and escaping the scan root
+        continue;
       } else if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) await walk(join(dir, entry.name));
       } else if (entry.isFile()) {
@@ -60,18 +62,28 @@ export async function collectFiles(
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-export async function scan(
-  root: string, opts: { excludes?: string[] } = {},
-): Promise<ScanResult> {
-  const files = await collectFiles(root, opts.excludes ?? []);
-  const findings = files.flatMap((file) =>
-    rules
-      .filter((rule) => !rule.kinds || rule.kinds.includes(file.kind))
-      .flatMap((rule) => rule.check(file)),
-  ).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
+export interface ScanOptions {
+  excludes?: string[];
+  config?: ManifestSiftConfig;
+  baseline?: BaselineFile;
+  baselineExpiryDays?: number;
+  onlyFiles?: string[];
+  now?: Date;
+}
 
-  const summary: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const f of findings) summary[f.severity]++;
+export async function scan(root: string, opts: ScanOptions = {}): Promise<ScanResult> {
+  const excludes = [...(opts.config?.exclude ?? []), ...(opts.excludes ?? [])];
+  const files = await collectFiles(root, excludes, opts.onlyFiles);
+  let findings = files.flatMap((file) =>
+    rules
+      .filter((rule) => ruleEnabled(opts.config, rule.id))
+      .filter((rule) => !rule.kinds || rule.kinds.includes(file.kind))
+      .flatMap((rule) => rule.check(file))
+      .map((f) => {
+        const override = ruleSeverityOverride(opts.config, f.ruleId);
+        return override ? { ...f, severity: override } : f;
+      }),
+  ).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
 
   const warnings: string[] = [];
   for (const file of files) {
@@ -83,8 +95,30 @@ export async function scan(
     }
   }
 
+  const ignoreResult = applyInlineIgnores(files, findings);
+  findings = ignoreResult.kept;
+  warnings.push(...ignoreResult.warnings);
+
+  let suppressed: ScanResult["suppressed"] = [];
+  let baselineWarnings: string[] = [];
+  if (opts.baseline) {
+    const applied = applyBaseline(findings, opts.baseline, {
+      now: opts.now,
+      expiryDays: opts.baselineExpiryDays ?? opts.config?.baselineExpiryDays,
+    });
+    findings = applied.kept;
+    suppressed = applied.suppressed;
+    baselineWarnings = applied.warnings;
+  }
+
+  const summary: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const f of findings) summary[f.severity]++;
+
   return {
     root, filesScanned: files.length, files: files.map((f) => f.path),
     findings, summary, warnings,
+    suppressed, suppressedCount: suppressed.length,
+    ignored: ignoreResult.ignored,
+    baselineWarnings,
   };
 }
