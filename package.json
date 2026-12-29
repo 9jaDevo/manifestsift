@@ -25,7 +25,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "scan": "node --experimental-strip-types src/cli.ts scan",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=22"
