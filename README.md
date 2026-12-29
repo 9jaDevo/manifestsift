@@ -123,6 +123,13 @@ const result = await scan(".");
 console.log(formatReport(result));
 ```
 
+## Agent Skill
+
+A ready-to-install skill wrapper lives in
+[`skills/manifestsift-scan/`](skills/manifestsift-scan/SKILL.md): it teaches an
+agent to scan a target MCP config or skill directory with ManifestSift and
+summarise findings with remediation, without executing untrusted code.
+
 ## Limitations
 
 Static analysis is a floor, not a guarantee. ManifestSift cannot see what a
