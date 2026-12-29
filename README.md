@@ -1,7 +1,6 @@
 # ManifestSift
 
 [![CI](https://github.com/Ajayprakashk7/manifestsift/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajayprakashk7/manifestsift/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/manifestsift.svg)](https://www.npmjs.com/package/manifestsift)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Offline security scanner for MCP configs and Agent Skills.**
@@ -13,17 +12,22 @@ the agent to ignore its instructions and hide it from you. ManifestSift scans
 those files before you (or your CI) trust them.
 
 Zero-config, zero runtime dependencies, fully offline (no network calls,
-no telemetry), deterministic output, Node ≥ 20. Every finding includes
+no telemetry), deterministic output, Node ≥ 22. Every finding includes
 remediation guidance.
 
 ## Quick start
 
+The GitHub Action below works today. The npm package is not published yet,
+so run the CLI from a clone (Node ≥ 22, no install step):
+
 ```bash
-npx manifestsift scan .                 # scan current repo
-npx manifestsift scan ~/.cursor         # scan a config directory
-npx manifestsift scan . --json          # machine-readable
-npx manifestsift scan . --sarif > manifestsift.sarif   # GitHub code scanning
-npx manifestsift scan . --fail-on medium
+git clone https://github.com/Ajayprakashk7/manifestsift.git
+cd manifestsift
+node --experimental-strip-types src/cli.ts scan .            # scan a repo
+node --experimental-strip-types src/cli.ts scan ~/.cursor    # scan a config directory
+node --experimental-strip-types src/cli.ts scan . --json     # machine-readable
+node --experimental-strip-types src/cli.ts scan . --sarif > manifestsift.sarif
+node --experimental-strip-types src/cli.ts scan . --fail-on medium
 ```
 
 Exit codes: `0` clean/below threshold · `1` findings at/above `--fail-on`
@@ -59,7 +63,11 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 `github/codeql-action/upload-sarif` (needs `security-events: write`):
 
 ```yaml
-      - run: npx --yes manifestsift scan . --sarif --fail-on never > manifestsift.sarif
+      - uses: Ajayprakashk7/manifestsift@v1
+        with:
+          path: .
+          fail-on: never
+          sarif-file: manifestsift.sarif
       - uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: manifestsift.sarif
@@ -83,6 +91,7 @@ For GitHub code scanning, run with `--sarif` and upload the result with
 | MS012 | 🟡 medium | Plaintext `http://` endpoints |
 | MS013 | 🔵 low | Docker image without pinned tag/digest |
 | MS014 | 🟡 medium | MCP server launched from an unpinned `git+https` URL (no commit/tag pin) |
+| MS015 | 🟠 high | TLS certificate verification disabled (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k`, `rejectUnauthorized: false`, …) |
 
 Rules live in `src/rules/` as small modules — adding one is a great first PR.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -90,7 +99,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Example
 
 ```
-$ npx manifestsift scan examples/malicious
+$ node --experimental-strip-types src/cli.ts scan examples/malicious
 ManifestSift scan — examples/malicious
 Files scanned: 2 (MCP configs + Agent Skills)
 Findings: 14  ·  critical 4 · high 7 · medium 3 · low 0
@@ -105,6 +114,8 @@ Try it: `examples/safe/` scans clean; `examples/malicious/` is a deliberately
 dangerous sample (fake secret) for demos and tests.
 
 ## Library use
+
+Once the npm package is published:
 
 ```ts
 import { scan, formatReport, formatSarif } from "manifestsift";

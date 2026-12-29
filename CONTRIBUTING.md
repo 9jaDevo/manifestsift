@@ -21,7 +21,7 @@ npm run scan -- examples/safe              # should be clean
    import { lines, makeFinding, type Rule } from "../types.ts";
 
    export const myRule: Rule = {
-     id: "MS014",               // next free ID — check src/rules/index.ts
+     id: "MS018",               // next unreserved ID — check src/rules/index.ts and open issues
      severity: "high",          // critical | high | medium | low
      title: "Short, specific title",
      recommendation: "Remediation: what the user should do instead.",
