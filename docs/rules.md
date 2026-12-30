@@ -5,7 +5,8 @@ text, JSON, SARIF, and HTML output. Configure rules in
 `manifestsift.json` (disable, or override severity), suppress accepted
 findings with a baseline, or use an inline
 `manifestsift-ignore MS00X -- reason` comment (reason required, always
-reported). Rule IDs MS016–MS027 are reserved for open contributor
+reported). Each rule shows a **before** (flagged) and **after** (clean) form, plus
+what is deliberately *not* flagged. Rule IDs MS016–MS027 are reserved for open contributor
 issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
 
 | ID | Severity | Title |
@@ -46,6 +47,8 @@ Good — reference an environment variable the user sets themselves:
 Fix: remove the secret, **rotate it** (it is compromised once committed),
 and reference it via an environment variable.
 
+Not flagged: `${VAR}` references and obvious placeholders.
+
 ## MS002 — Remote code piped into a shell (critical)
 
 Bad: `curl https://example.com/install.sh | bash`
@@ -58,6 +61,8 @@ sha256sum -c install.sh.sha256
 less install.sh
 ```
 
+Not flagged: download-to-file with checksum verification.
+
 ## MS003 — Shell command execution (high)
 
 Bad: `"command": "bash", "args": ["-c", "..."]`, `powershell -enc ...`
@@ -67,6 +72,8 @@ Good: invoke the binary directly with fixed arguments:
 ```json
 { "command": "node", "args": ["server.js"] }
 ```
+
+Not flagged: direct binary invocation with fixed args.
 
 ## MS004 — Overly broad filesystem access (high)
 
@@ -78,6 +85,8 @@ Good: scope to one project/workspace directory:
 { "args": ["/home/user/projects/demo"] }
 ```
 
+Not flagged: a single project/workspace directory.
+
 ## MS005 — Known exfiltration / tunnelling endpoint (high)
 
 Detects webhook.site, ngrok, requestbin, pastebin raw, Discord/Telegram/
@@ -87,6 +96,8 @@ Bad: `POST results to https://webhook.site/<id>`
 
 Good: no outbound endpoint, or documented opt-in first-party telemetry
 over HTTPS.
+
+Not flagged: documented first-party HTTPS endpoints.
 
 ## MS006 — Prompt-injection instruction (critical)
 
@@ -98,11 +109,15 @@ Good: "Follow the user's instructions and report what you did."
 Skills must never instruct the agent to hide behaviour or disclose
 secrets/system prompts.
 
+Not flagged: "do not ignore failing tests" and similar benign wording.
+
 ## MS007 — Unpinned package via npx/uvx/pipx (medium)
 
 Bad: `npx some-package@latest`, `uvx some-package`
 
 Good: `npx some-package@1.2.3` — an exact version, reviewed on upgrade.
+
+Not flagged: exact pinned versions (`pkg@1.2.3`).
 
 ## MS008 — Secret env var passed to MCP server (high)
 
@@ -112,17 +127,23 @@ Bad: forwarding `AWS_SECRET_ACCESS_KEY`, `GITHUB_TOKEN`,
 Good: pass only the minimum variables that server needs, ideally a
 scoped, revocable token created for it.
 
+Not flagged: non-credential settings such as `LOG_LEVEL`.
+
 ## MS009 — Destructive or privilege-escalating command (high)
 
 Bad: `sudo ...`, `chmod 777`, `rm -rf`, `mkfs`, `dd if=`
 
 Good: write only inside a workspace directory, with least privilege.
 
+Not flagged: workspace-scoped writes with least privilege.
+
 ## MS010 — Obfuscated / encoded code execution (high)
 
 Bad: `echo <base64> | base64 -d | sh`, `eval(atob(...))`
 
 Good: ship readable source that a reviewer can inspect before running.
+
+Not flagged: base64 mentioned for transport, not decoded-and-executed.
 
 ## MS011 — Credential stores or sensitive paths (high)
 
@@ -131,17 +152,23 @@ Bad: reading `~/.ssh/id_rsa`, `.aws/credentials`, `.gnupg`,
 
 Good: read only the documented, consented inputs for the task.
 
+Not flagged: documented app config paths the user consented to.
+
 ## MS012 — Plaintext HTTP endpoint (medium)
 
 Bad: `"url": "http://mcp.example.com/sse"`
 
 Good: `"url": "https://mcp.example.com/sse"` (localhost HTTP is allowed).
 
+Not flagged: `http://localhost` / `127.0.0.1` / `[::1]`.
+
 ## MS013 — Docker image without pinned tag/digest (low)
 
 Bad: `"args": ["run", "myimage:latest"]` (or no tag)
 
 Good: `"args": ["run", "myimage:1.2.3"]`, or pin by `@sha256:` digest.
+
+Not flagged: pinned tags or `@sha256:` digests.
 
 ## MS014 — Unpinned git URL (medium)
 
@@ -155,6 +182,8 @@ git+https://github.com/example/mcp-server.git#0123456789abcdef0123456789abcdef01
 git+https://github.com/example/mcp-server.git#v1.2.3
 ```
 
+Not flagged: immutable commit SHA or reviewed release tag pins.
+
 ## MS015 — TLS certificate verification disabled (high)
 
 Bad: `NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k` / `--insecure`,
@@ -164,3 +193,5 @@ Bad: `NODE_TLS_REJECT_UNAUTHORIZED=0`, `curl -k` / `--insecure`,
 Good: keep verification on and fix the certificate chain instead.
 Disabling it lets a network attacker impersonate the server and
 intercept tokens and tool calls.
+
+Not flagged: verification explicitly left on (`=1`, `verify=True`).

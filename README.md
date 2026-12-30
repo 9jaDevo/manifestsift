@@ -17,6 +17,36 @@ Zero-config, zero runtime dependencies, fully offline (no network calls,
 no telemetry), deterministic output, Node ≥ 22. Every finding includes
 remediation guidance.
 
+**Install (30 seconds, GitHub Action):**
+
+```yaml
+      - uses: actions/checkout@v4
+      - uses: Ajayprakashk7/manifestsift@v1
+        with:
+          path: .
+          fail-on: high
+```
+
+**Sample output** (scanning the deliberately dangerous
+`examples/malicious/`):
+
+```
+$ node --experimental-strip-types src/cli.ts scan examples/malicious
+ManifestSift scan — examples/malicious
+Files scanned: 2 (MCP configs + Agent Skills)
+Findings: 14  ·  critical 4 · high 7 · medium 3 · low 0
+
+.mcp.json
+  🔴 CRITICAL  MS001 Hardcoded secret or token (line 6)
+      "GITHUB_TOKEN": "ghp_0123…[redacted]"
+      Fix: Remove the secret, rotate it, and reference it via an environment variable…
+```
+
+`examples/safe/` scans clean. Exit codes: `0` clean · `1` findings
+at/above `--fail-on` · `2` usage/IO error. FAQ: [docs/faq.md](docs/faq.md) ·
+Action examples (Node/Python/monorepo): [docs/github-action.md](docs/github-action.md) ·
+Rules: [docs/rules.md](docs/rules.md).
+
 ## Quick start
 
 The GitHub Action below works today. The npm package is not published yet,
@@ -171,30 +201,13 @@ is not applied and is reported as a warning.
 ```yaml
 repos:
   - repo: https://github.com/Ajayprakashk7/manifestsift
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: manifestsift
 ```
 
 The hook scans the repository (config and baseline honoured) whenever
 an MCP config or skill file changes.
-
-## Example
-
-```
-$ node --experimental-strip-types src/cli.ts scan examples/malicious
-ManifestSift scan — examples/malicious
-Files scanned: 2 (MCP configs + Agent Skills)
-Findings: 14  ·  critical 4 · high 7 · medium 3 · low 0
-
-.mcp.json
-  🔴 CRITICAL  MS001 Hardcoded secret or token (line 6)
-      "GITHUB_TOKEN": "ghp_0123…[redacted]"
-      Fix: Remove the secret, rotate it, and reference it via an environment variable…
-```
-
-Try it: `examples/safe/` scans clean; `examples/malicious/` is a deliberately
-dangerous sample (fake secret) for demos and tests.
 
 ## Library use
 

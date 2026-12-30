@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 — 2026-12-30
+- Docs: README first-screen flow (problem → install → sample output),
+  GitHub Action examples for Node, Python, and monorepo setups
+  (`docs/github-action.md`), and an FAQ (`docs/faq.md`).
+- Rules reference: explicit before/after framing and "not flagged"
+  false-positive notes for MS001–MS015 in `docs/rules.md`.
+- Tests: clean-corpus false-positive fixture (localhost HTTP, pinned
+  npx/uvx/git/docker launches, checksum-verified download, benign
+  "do not ignore" wording) asserted to produce zero findings.
+- MS013 fix: pinned Docker images are recognised when `command`/`args`
+  span multiple JSON lines (previously false-flagged); the clean-corpus
+  fixture caught this.
+- No other rule behaviour changes; MS016–MS027 remain reserved for
+  contributor issues.
+
 ## 0.3.0 — 2026-12-30
 - Config file: `manifestsift.json` / `.manifestsift.json` discovery
   (walk up from the scan path) with per-rule enable/disable and severity
