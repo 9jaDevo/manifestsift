@@ -195,3 +195,26 @@ Disabling it lets a network attacker impersonate the server and
 intercept tokens and tool calls.
 
 Not flagged: verification explicitly left on (`=1`, `verify=True`).
+
+## MS018 — Docker host access (critical)
+
+Bad: a Docker container launched with `--privileged`, `--network host`,
+or a mount whose host source is the Docker daemon socket
+(`/var/run/docker.sock`, `/run/docker.sock`, or the Windows Docker named pipe).
+Privileged mode removes major isolation controls, host networking shares
+the host's network stack, and the daemon socket grants access to the
+Docker API. Host networking alone does not grant root privileges.
+
+Good: use a pinned image, an isolated network, and only a narrow workspace
+mount; avoid passing the Docker daemon socket to an agent container.
+
+Not flagged: an explicitly disabled privileged option, bridge networking,
+ordinary workspace mounts, or options passed to the application after
+the image name. The rule examines literal Docker run/create options in
+MCP command/args and skill text. It does not expand variables, interpret
+arbitrary shell scripts or inspect a running container.
+
+Sources: [Docker runtime privilege](https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities),
+[host network driver](https://docs.docker.com/engine/network/drivers/host/),
+[Docker socket protection](https://docs.docker.com/engine/security/protect-access/),
+and [Docker Desktop container isolation](https://docs.docker.com/desktop/enterprise/hardened-desktop/enhanced-container-isolation/).

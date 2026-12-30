@@ -11,6 +11,10 @@
       ],
       "command": "npx"
     },
+    "container": {
+      "command": "docker",
+      "args": ["run", "--rm", "-v", "/home/user/projects/demo:/work", "myimage:1.2.3"]
+    },
     "git-server": {
       "args": [
         "--from",

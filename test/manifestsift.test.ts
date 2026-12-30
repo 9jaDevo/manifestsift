@@ -117,13 +117,65 @@ test("MS015 flags curl -k and rejectUnauthorized false, quiet on verified TLS", 
   assert.deepEqual(checkRule("MS015", "const agent = { rejectUnauthorized: true };"), []);
 });
 
+test("MS018 detects hazardous Docker options in MCP command arrays", () => {
+  const cases = [
+    ["run", "--privileged", "myimage:1.2.3"],
+    ["run", "--privileged=true", "myimage:1.2.3"],
+    ["--context", "local", "container", "run", "--privileged", "myimage:1.2.3"],
+    ["run", "--network", "host", "myimage:1.2.3"],
+    ["run", "--net=host", "myimage:1.2.3"],
+    ["run", "--name", "demo", "-v", "/var/run/docker.sock:/socket:ro", "myimage:1.2.3"],
+    ["run", "--volume=/run/docker.sock:/socket", "myimage:1.2.3"],
+    ["container", "run", "--mount", "type=bind,source=/var/run/docker.sock,target=/socket", "myimage:1.2.3"],
+    ["run", "--mount=type=npipe,src=//./pipe/docker_engine,target=//./pipe/docker_engine", "myimage:1.2.3"],
+    ["run", "-v", String.raw`\\.\pipe\docker_engine:\\.\pipe\docker_engine`, "myimage:1.2.3"],
+  ];
+  for (const args of cases) {
+    const content = JSON.stringify({ mcpServers: { demo: { args, command: "docker" } } }, null, 2);
+    const findings = checkRule("MS018", content, "mcp-config");
+    assert.equal(findings.length, 1, JSON.stringify(args));
+    assert.equal(findings[0].severity, "critical");
+    assert.ok(findings[0].line > 1, "reports the hazardous option's source line");
+  }
+});
+
+test("MS018 detects literal Docker invocations in a skill", () => {
+  for (const command of [
+    "`docker run --privileged myimage:1.2.3`",
+    "docker run --network=host myimage:1.2.3",
+    'docker run --mount="type=bind,source=/var/run/docker.sock,target=/socket" myimage:1.2.3',
+    'docker run --volume="/var/run/docker.sock:/socket" myimage:1.2.3',
+    "docker run --rm -v /var/run/docker.sock:/socket myimage:1.2.3",
+    "docker run --rm \\\n  --mount type=bind,src=/var/run/docker.sock,dst=/socket myimage:1.2.3",
+  ]) assert.ok(checkRule("MS018", command).length >= 1, command);
+});
+
+test("MS018 does not confuse Docker option arguments with application arguments or unrelated strings", () => {
+  for (const args of [
+    ["run", "--rm", "-v", "/home/user/projects/demo:/work", "myimage:1.2.3"],
+    ["run", "--privileged=false", "--network", "bridge", "myimage:1.2.3"],
+    ["run", "--name", "--privileged", "myimage:1.2.3"],
+    ["run", "-e", "EXAMPLE=--privileged", "myimage:1.2.3"],
+    ["run", "--volume", "/home/demo/docker.sock.backup:/socket", "myimage:1.2.3"],
+    ["run", "--mount", "type=bind,src=/home/demo/file,target=/var/run/docker.sock", "myimage:1.2.3"],
+    ["run", "myimage:1.2.3", "--privileged", "--network", "host"],
+    ["run", "--volume", "/var/run/docker.sock.backup:/socket", "myimage:1.2.3"],
+  ]) assert.deepEqual(checkRule("MS018", JSON.stringify({ command: "docker", args }), "mcp-config"), [], JSON.stringify(args));
+  assert.ok(checkRule("MS018", JSON.stringify({ command: "bash", args: ["-c", "docker run --privileged myimage:1.2.3"] }), "mcp-config").length >= 1);
+  assert.deepEqual(checkRule("MS018", JSON.stringify({ command: "node", args: ["echo docker run --privileged myimage:1.2.3"] }), "mcp-config"), []);
+  assert.deepEqual(checkRule("MS018", JSON.stringify({ first: { command: "docker", args: ["run", "myimage:1.2.3"] }, second: { command: "node", args: ["--privileged"] } }), "mcp-config"), []);
+  assert.deepEqual(checkRule("MS018", "Prefer not to pass --privileged or mount the Docker socket."), []);
+  assert.deepEqual(checkRule("MS018", "echo docker run --privileged myimage:1.2.3"), []);
+  assert.deepEqual(checkRule("MS018", 'docker run --name="--privileged" myimage:1.2.3'), []);
+});
+
 test("MS012 allows localhost http", () => {
   assert.deepEqual(checkRule("MS012", `"url": "http://localhost:3000/sse"`, "mcp-config"), []);
 });
 
-test("all 15 rules registered with unique MS ids and remediation", () => {
-  assert.equal(rules.length, 15);
-  assert.equal(new Set(rules.map((r) => r.id)).size, 15);
+test("all 16 rules registered with unique MS ids and remediation", () => {
+  assert.equal(rules.length, 16);
+  assert.equal(new Set(rules.map((r) => r.id)).size, 16);
   for (const rule of rules) {
     assert.match(rule.id, /^MS0\d\d$/);
     assert.ok(rule.recommendation.length > 10);
@@ -142,7 +194,7 @@ test("safe fixture: zero findings, no warnings", async () => {
 test("malicious fixture: catches expected rules, secrets redacted, remediation set", async () => {
   const result = await scan(malicious);
   const ids = new Set(result.findings.map((f) => f.ruleId));
-  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014"]) {
+  for (const id of ["MS001", "MS002", "MS003", "MS004", "MS005", "MS006", "MS007", "MS008", "MS009", "MS011", "MS012", "MS014", "MS018"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].join(",")}`);
   }
   const serialised = JSON.stringify(result);
@@ -286,7 +338,7 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
   assert.equal(sarif.version, "2.1.0");
   const run0 = sarif.runs[0];
   assert.equal(run0.tool.driver.name, "ManifestSift");
-  assert.equal(run0.tool.driver.rules.length, 15);
+  assert.equal(run0.tool.driver.rules.length, 16);
   assert.ok(run0.results.length >= 10);
   for (const r of run0.results) {
     assert.match(r.ruleId, /^MS0\d\d$/);
@@ -301,5 +353,5 @@ test("--sarif output is valid SARIF 2.1.0 with rules, results, remediation", asy
 test("SARIF on safe fixture has zero results but full rule metadata", async () => {
   const sarif = JSON.parse(formatSarif(await scan(safe)));
   assert.deepEqual(sarif.runs[0].results, []);
-  assert.equal(sarif.runs[0].tool.driver.rules.length, 15);
+  assert.equal(sarif.runs[0].tool.driver.rules.length, 16);
 });

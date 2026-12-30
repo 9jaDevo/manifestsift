@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // False-positive guard: tricky-but-safe configs/skills must scan clean.
 // Localhost HTTP, pinned npx/uvx/git/docker, env references that are not
 // credentials, checksum-verified downloads, base64 mentioned (not executed),
-// and "do not ignore failing tests" must not fire any rule MS001-MS015.
+// and "do not ignore failing tests" must not fire any built-in rule.
 test("clean corpus fixture produces zero findings", async () => {
   const result = await scan(join(here, "fixtures/clean-corpus"));
   assert.deepEqual(
