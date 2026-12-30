@@ -1,4 +1,5 @@
 import { lines, makeFinding, type Rule } from "../types.ts";
+import { dockerRunOptionTakesValue } from "./docker.ts";
 
 export const unpinnedPackage: Rule = {
   id: "MS007", severity: "medium", title: "Unpinned package executed via npx/uvx/pipx",
@@ -101,8 +102,9 @@ export const floatingDockerTag: Rule = {
       let k = j + 1;
       while (k < tokens.length && /^[\[\]{},:]+$/.test(tokens[k].value)) k++;
       while (k < tokens.length && tokens[k].value.startsWith("-")) {
-        // skip flag values for common value-taking flags
-        k += /^(-e|--env|-v|--volume|-p|--publish|--name|--network|--platform|-w|--workdir|--entrypoint)$/.test(tokens[k].value) ? 2 : 1;
+        // Consume separate option values before inspecting the image. Inline
+        // values stay within their flag token, so they consume only one token.
+        k += dockerRunOptionTakesValue(tokens[k].value) ? 2 : 1;
       }
       const image = tokens[k]?.value.replace(/[,\]}]+$/, "");
       if (!image || !/^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[0-9a-f]+)?$/i.test(image)) continue;

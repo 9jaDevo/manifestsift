@@ -168,7 +168,8 @@ Bad: `"args": ["run", "myimage:latest"]` (or no tag)
 
 Good: `"args": ["run", "myimage:1.2.3"]`, or pin by `@sha256:` digest.
 
-Not flagged: pinned tags or `@sha256:` digests.
+Not flagged: pinned tags or `@sha256:` digests, including pinned images after
+value-taking Docker options (e.g. `"args": ["run", "--runtime", "runc", "myimage:1.2.3"]`).
 
 ## MS014 — Unpinned git URL (medium)
 
