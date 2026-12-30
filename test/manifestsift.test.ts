@@ -139,6 +139,57 @@ test("MS018 detects hazardous Docker options in MCP command arrays", () => {
   }
 });
 
+test("MS018 detects host access after space-separated runtime options", () => {
+  for (const option of [["--runtime", "nvidia"], ["--runtime=nvidia"]]) {
+    for (const hazard of [
+      ["--privileged"], ["--network", "host"],
+      ["--volume", "/var/run/docker.sock:/socket"],
+    ]) {
+      const args = ["run", ...option, ...hazard, "myimage:1.2.3"];
+      const findings = checkRule("MS018", JSON.stringify({ command: "docker", args }), "mcp-config");
+      assert.equal(findings.length, 1, JSON.stringify(args));
+      assert.equal(findings[0].severity, "critical");
+    }
+  }
+});
+
+test("MS018 preserves safe runtime invocations and the image boundary", () => {
+  for (const option of [["--runtime", "nvidia"], ["--runtime=nvidia"]]) {
+    for (const appArgs of [[], ["--privileged", "--network", "host"]]) {
+      const args = ["run", ...option, "myimage:1.2.3", ...appArgs];
+      assert.deepEqual(checkRule("MS018", JSON.stringify({ command: "docker", args }), "mcp-config"), []);
+    }
+  }
+  assert.equal(checkRule("MS018", "docker container create --runtime nvidia --privileged myimage:1.2.3").length, 1);
+  assert.deepEqual(checkRule("MS018", "docker container create --runtime nvidia myimage:1.2.3 --privileged"), []);
+});
+
+// Values are inert parser fixtures based on Docker's container run option table.
+const ADDITIONAL_DOCKER_VALUES: Array<[string, string]> = [
+  ["--annotation", "example.note=test"], ["-a", "stdout"], ["--attach", "stdout"],
+  ["--blkio-weight", "100"], ["--blkio-weight-device", "/dev/test:100"],
+  ["--cgroup-parent", "demo"], ["--cgroupns", "private"], ["--cidfile", "demo.cid"],
+  ["--cpu-count", "2"], ["--cpu-percent", "50"], ["--cpu-period", "100000"],
+  ["--cpu-quota", "50000"], ["--cpu-rt-period", "100000"], ["--cpu-rt-runtime", "10000"],
+  ["-c", "512"], ["--cpuset-mems", "0"], ["--detach-keys", "ctrl-p,ctrl-q"],
+  ["--device-read-bps", "/dev/test:1mb"], ["--device-read-iops", "/dev/test:10"],
+  ["--device-write-bps", "/dev/test:1mb"], ["--device-write-iops", "/dev/test:10"],
+  ["--domainname", "example.test"], ["--health-start-interval", "5s"], ["--health-start-period", "30s"],
+  ["--io-maxbandwidth", "1mb"], ["--io-maxiops", "10"], ["--isolation", "process"],
+  ["--link", "demo:alias"], ["--link-local-ip", "192.0.2.1"], ["--mac-address", "02:00:00:00:00:01"],
+  ["--memory-reservation", "128m"], ["--memory-swappiness", "10"], ["--oom-score-adj", "100"],
+  ["--storage-opt", "size=10G"], ["--sysctl", "net.example=1"], ["--umask", "0022"],
+  ["--uts", "private"], ["--volumes-from", "demo"],
+];
+
+for (const [flag, value] of ADDITIONAL_DOCKER_VALUES) {
+  test(`MS018 consumes the separate value of ${flag} without ending option scanning`, () => {
+    const invocation = (args: string[]) => checkRule("MS018", JSON.stringify({ command: "docker", args }), "mcp-config");
+    assert.equal(invocation(["run", flag, value, "--privileged", "myimage:1.2.3"]).length, 1);
+    assert.deepEqual(invocation(["run", flag, value, "myimage:1.2.3", "--privileged"]), []);
+  });
+}
+
 test("MS018 detects literal Docker invocations in a skill", () => {
   for (const command of [
     "`docker run --privileged myimage:1.2.3`",

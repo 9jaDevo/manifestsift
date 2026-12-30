@@ -114,6 +114,16 @@ const VALUE_OPTIONS = new Set([
   "--expose", "--gpus", "--ulimit", "--shm-size", "--memory-swap", "--cpuset-cpus",
   "--cpu-shares", "--pids-limit", "--group-add", "--device-cgroup-rule",
   "--userns", "--pid", "--ipc", "--tmpfs", "--volume-driver",
+  // Value-taking options from Docker's run/create reference. A separate
+  // argument is not the image name: keep scanning the options that follow it.
+  "--runtime", "--annotation", "-a", "--attach", "--blkio-weight", "--blkio-weight-device",
+  "--cgroup-parent", "--cgroupns", "--cidfile", "--cpu-count", "--cpu-percent",
+  "--cpu-period", "--cpu-quota", "--cpu-rt-period", "--cpu-rt-runtime", "-c", "--cpuset-mems",
+  "--detach-keys", "--device-read-bps", "--device-read-iops", "--device-write-bps",
+  "--device-write-iops", "--domainname", "--health-start-interval", "--health-start-period",
+  "--io-maxbandwidth", "--io-maxiops", "--isolation", "--link", "--link-local-ip",
+  "--mac-address", "--memory-reservation", "--memory-swappiness", "--oom-score-adj",
+  "--storage-opt", "--sysctl", "--umask", "--uts", "--volumes-from",
 ]);
 
 export const dockerHostAccess: Rule = {
