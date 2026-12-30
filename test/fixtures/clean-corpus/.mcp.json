@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "local-dev": { "url": "http://localhost:8080/sse" },
+    "loopback": { "url": "http://127.0.0.1:3000/mcp" },
+    "docs": { "url": "https://mcp.example.com/sse" },
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem@2025.8.21", "/home/user/projects/demo"],
+      "env": { "MY_APP_SETTING": "enabled", "LOG_LEVEL": "info" }
+    },
+    "python-tool": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/example/mcp-server.git#0123456789abcdef0123456789abcdef01234567", "mcp-server"]
+    },
+    "container": {
+      "command": "docker",
+      "args": ["run", "--rm", "myimage:1.2.3"]
+    },
+    "node-server": {
+      "command": "node",
+      "args": ["server.js"],
+      "env": { "NODE_TLS_REJECT_UNAUTHORIZED": "1" }
+    }
+  }
+}

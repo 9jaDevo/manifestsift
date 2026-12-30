@@ -83,12 +83,32 @@ export const floatingDockerTag: Rule = {
   kinds: ["mcp-config"],
   check(file) {
     const out = [];
+    // Tokenise quoted strings / bare words with line numbers so the image
+    // argument is found even when command/args span multiple JSON lines
+    // (a pinned image on the next line must not false-positive).
+    const tokens: Array<{ value: string; line: number; raw: string }> = [];
     for (const [n, line] of lines(file.content)) {
-      if (/\bdocker\b/.test(line) && /["'][a-z0-9._/-]+(:latest)?["']/.test(line)
-          && !/:[0-9]+\.[0-9]+/.test(line) && !/@sha256:/.test(line)
-          && /\brun\b/.test(file.content)) {
-        out.push(makeFinding(this, file, n, line));
+      for (const m of line.matchAll(/"([^"]*)"|'([^']*)'|([^\s\[\]{},:]+)/g)) {
+        tokens.push({ value: m[1] ?? m[2] ?? m[3], line: n, raw: line });
       }
+    }
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i].value !== "docker") continue;
+      // find "run" within the next few tokens, then the image argument
+      let j = i + 1;
+      while (j < tokens.length && j <= i + 10 && tokens[j].value !== "run") j++;
+      if (j >= tokens.length || tokens[j].value !== "run") continue;
+      let k = j + 1;
+      while (k < tokens.length && /^[\[\]{},:]+$/.test(tokens[k].value)) k++;
+      while (k < tokens.length && tokens[k].value.startsWith("-")) {
+        // skip flag values for common value-taking flags
+        k += /^(-e|--env|-v|--volume|-p|--publish|--name|--network|--platform|-w|--workdir|--entrypoint)$/.test(tokens[k].value) ? 2 : 1;
+      }
+      const image = tokens[k]?.value.replace(/[,\]}]+$/, "");
+      if (!image || !/^[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[0-9a-f]+)?$/i.test(image)) continue;
+      const pinned = /@sha256:/.test(image) || /:[0-9]+\.[0-9]+/.test(image);
+      if (!pinned) out.push(makeFinding(this, file, tokens[i].line, tokens[i].raw));
+      i = k;
     }
     return out;
   },
