@@ -14,7 +14,7 @@ const LEVEL: Record<Severity, string> = {
  * SARIF 2.1.0 output for GitHub code scanning and other SARIF consumers.
  * Fully offline and deterministic: no timestamps, stable ordering, and
  * fingerprints derived only from rule/file/line/evidence. Evidence is
- * already redacted by the scanner, so no secret reaches the SARIF log.
+ * sanitized for known credential patterns; review reports before sharing.
  */
 export function formatSarif(result: ScanResult): string {
   const sarif = {

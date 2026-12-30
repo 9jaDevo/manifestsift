@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { redactKnownTokens, PRIVATE_KEY_HEADER } from "./secret-patterns.ts";
 
 export type Severity = "critical" | "high" | "medium" | "low";
 export type FileKind = "mcp-config" | "skill" | "other";
@@ -9,7 +10,7 @@ export interface Finding {
   title: string;
   file: string;
   line: number;
-  /** Redacted evidence snippet — never contains a full secret. */
+  /** Evidence sanitized for known token and credential shapes; not a guarantee for arbitrary sensitive values. */
   evidence: string;
   recommendation: string;
   /** Remediation guidance — same text as recommendation, explicit for consumers. */
@@ -56,14 +57,17 @@ export const SEVERITY_RANK: Record<Severity, number> = {
   low: 1, medium: 2, high: 3, critical: 4,
 };
 
-/** Redact anything that looks like a secret value, keep a short prefix for context. */
+/** Sanitize supported secret shapes before truncating or fingerprinting evidence. */
 export function redact(text: string): string {
-  return text
-    .replace(/(gh[pousr]_[A-Za-z0-9]{4})[A-Za-z0-9]+/g, "$1…[redacted]")
-    .replace(/(sk-[A-Za-z0-9]{4})[A-Za-z0-9_-]+/g, "$1…[redacted]")
-    .replace(/(AKIA[0-9A-Z]{4})[0-9A-Z]+/g, "$1…[redacted]")
-    .replace(/(xox[baprs]-[A-Za-z0-9]{4})[A-Za-z0-9-]+/g, "$1…[redacted]")
-    .replace(/((?:api[_-]?key|token|secret|password|passwd)\s*["']?\s*[:=]\s*["'])[^"']+/gi, "$1[redacted]")
+  // Do not retain any suffix following a supported private-key marker on the
+  // same source line (e.g. a JSON-escaped, multiline private key).
+  if (PRIVATE_KEY_HEADER.test(text)) return "[private-key evidence redacted]";
+  return redactKnownTokens(text)
+    .replace(/gh[pousr]_[A-Za-z0-9]{5,}/g, "[redacted]")
+    .replace(/sk-[A-Za-z0-9_-]{5,}/g, "[redacted]")
+    .replace(/AKIA[0-9A-Z]{5,}/g, "[redacted]")
+    .replace(/xox[baprs]-[A-Za-z0-9-]{5,}/g, "[redacted]")
+    .replace(/((?:api[_-]?key|token|secret|password|passwd|AWS_SECRET_ACCESS_KEY|GOOGLE_APPLICATION_CREDENTIALS|SSH_AUTH_SOCK)\s*["']?\s*[:=]\s*["'])[^"']+/gi, "$1[redacted]")
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/g, "$1[redacted]")
     .slice(0, 160);
 }

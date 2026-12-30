@@ -38,7 +38,7 @@ Findings: 14  ·  critical 4 · high 7 · medium 3 · low 0
 
 .mcp.json
   🔴 CRITICAL  MS001 Hardcoded secret or token (line 6)
-      "GITHUB_TOKEN": "ghp_0123…[redacted]"
+      "GITHUB_TOKEN": "[redacted]"
       Fix: Remove the secret, rotate it, and reference it via an environment variable…
 ```
 
@@ -66,8 +66,8 @@ node --experimental-strip-types src/cli.ts baseline .               # accept cur
 ```
 
 Exit codes: `0` clean/below threshold · `1` findings at/above `--fail-on`
-(default `high`) · `2` usage/IO error. Secrets in findings are always
-redacted.
+(default `high`) · `2` usage/IO error. Known credential patterns in finding evidence are redacted; this is not a
+complete sensitive-data scrubber. Review reports before sharing.
 
 ### What gets scanned
 

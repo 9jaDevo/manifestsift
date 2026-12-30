@@ -1,15 +1,8 @@
 import { lines, makeFinding, type Rule } from "../types.ts";
 
-const PATTERNS: RegExp[] = [
-  /gh[pousr]_[A-Za-z0-9]{20,}/,                       // GitHub tokens
-  /github_pat_[A-Za-z0-9_]{20,}/,
-  /sk-(?:ant-)?[A-Za-z0-9_-]{20,}/,                   // OpenAI / Anthropic style keys
-  /AKIA[0-9A-Z]{16}/,                                 // AWS access key id
-  /xox[baprs]-[A-Za-z0-9-]{10,}/,                     // Slack tokens
-  /AIza[0-9A-Za-z_-]{30,}/,                           // Google API keys
-  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
-  /(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*["']?\s*[:=]\s*["'][^"'\s${}]{8,}["']/i,
-];
+import { TOKEN_PATTERNS, PRIVATE_KEY_HEADER, GENERIC_SECRET } from "../secret-patterns.ts";
+
+const PATTERNS: ReadonlyArray<RegExp> = [...TOKEN_PATTERNS, PRIVATE_KEY_HEADER, GENERIC_SECRET];
 
 export const hardcodedSecret: Rule = {
   id: "MS001", severity: "critical", title: "Hardcoded secret or token",

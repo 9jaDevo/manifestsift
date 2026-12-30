@@ -30,7 +30,7 @@ issues; new rule proposals start at MS028 — see CONTRIBUTING.md.
 ## MS001 — Hardcoded secret or token (critical)
 
 Detects GitHub/OpenAI/Anthropic/AWS/Slack/Google tokens, private keys,
-and `api_key: "..."` style literals. Evidence is always redacted.
+and `api_key: "..."` style literals. Known credential patterns are redacted from evidence. Unknown sensitive values may remain; review reports before sharing.
 
 Bad:
 
