@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-30
+- Security and privacy: improve redaction of supported credential shapes and sanitize displayed report metadata across text, JSON, SARIF and HTML; parser errors no longer repeat raw snippets. Raw library/baseline data and arbitrary sensitive values are not guaranteed share-safe.
+- Incomplete scans fail explicitly when a supported target exceeds the configured size limit instead of returning a misleading clean result.
+- Correct Git changed-only path normalization on macOS and preserve NUL-delimited filenames. Existing baselines may need review because sanitized evidence fingerprints can change.
+- Added synthetic privacy and scan-coverage regressions. No new detection rules.
+
 ## 0.3.1 — 2026-12-30
 - Docs: README first-screen flow (problem → install → sample output),
   GitHub Action examples for Node, Python, and monorepo setups

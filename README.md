@@ -205,7 +205,7 @@ is not applied and is reported as a warning.
 ```yaml
 repos:
   - repo: https://github.com/Ajayprakashk7/manifestsift
-    rev: v0.3.1
+    rev: v0.3.2
     hooks:
       - id: manifestsift
 ```
