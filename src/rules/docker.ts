@@ -128,6 +128,12 @@ const VALUE_OPTIONS = new Set([
   "--kernel-memory",
 ]);
 
+// A literal flag without an inline value consumes the following token.
+// Keep image-tag and host-access rules aligned on Docker run options.
+export function dockerRunOptionTakesValue(option: string): boolean {
+  return VALUE_OPTIONS.has(option) || ["--network", "--net", "--volume", "-v", "--mount"].includes(option);
+}
+
 export const dockerHostAccess: Rule = {
   id: "MS018", severity: "critical", title: "Docker container disables isolation or mounts the daemon socket",
   recommendation: "Remove privileged mode, use an isolated network, and never mount the Docker daemon socket into an agent container. Grant only the narrowly scoped access it needs.",
@@ -173,7 +179,7 @@ export const dockerHostAccess: Rule = {
             // arbitrary destination paths from the manifest.
             out.push(makeFinding(this, file, token.line, `${option} Docker daemon socket`));
           }
-        } else if (inline === undefined && VALUE_OPTIONS.has(flag)) i++;
+        } else if (inline === undefined && dockerRunOptionTakesValue(flag)) i++;
       }
     }
     return out;

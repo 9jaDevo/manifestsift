@@ -93,6 +93,27 @@ test("MS007 fires on unpinned MCP args array, quiet when pinned", () => {
   assert.deepEqual(checkRule("MS007", `"-y", "@scope/server@2025.8.21"`, "mcp-config"), []);
 });
 
+test("MS013 reads the image after separate and inline Docker runtime values", () => {
+  for (const option of [["--runtime", "runc"], ["--runtime=runc"]]) {
+    for (const image of ["example/server:1.0.0", "example/server@sha256:0123456789abcdef"]) {
+      const args = ["run", ...option, image];
+      assert.deepEqual(checkRule("MS013", JSON.stringify({ command: "docker", args }, null, 2), "mcp-config"), [], JSON.stringify(args));
+    }
+    for (const image of ["example/server", "example/server:latest"]) {
+      const args = ["run", ...option, image];
+      assert.equal(checkRule("MS013", JSON.stringify({ command: "docker", args }), "mcp-config").length, 1, JSON.stringify(args));
+    }
+  }
+});
+
+test("MS013 consumes other shared Docker option values before the image", () => {
+  const options = ["--runtime", "runc", "--name", "demo", "--pull", "always", "-v", "/example:/work", "--network", "bridge"];
+  for (const [image, count] of [["example/server:1.0.0", 0], ["example/server:latest", 1]] as const) {
+    const args = ["run", ...options, image, "--runtime", "runc"];
+    assert.equal(checkRule("MS013", JSON.stringify({ command: "docker", args }), "mcp-config").length, count, JSON.stringify(args));
+  }
+});
+
 test("MS014 flags branch refs, allows pinned tags and pip-style refs", () => {
   assert.ok(checkRule("MS014", `"git+https://github.com/example/mcp-server.git#main"`, "mcp-config").length >= 1);
   assert.ok(checkRule("MS014", `"git+https://github.com/example/mcp-server.git#semver:^1.2.3"`, "mcp-config").length >= 1);
