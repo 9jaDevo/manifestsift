@@ -58,7 +58,7 @@ export const SEVERITY_RANK: Record<Severity, number> = {
 };
 
 /** Sanitize supported secret shapes before truncating or fingerprinting evidence. */
-export function redact(text: string): string {
+export function redactMetadata(text: string): string {
   // Do not retain any suffix following a supported private-key marker on the
   // same source line (e.g. a JSON-escaped, multiline private key).
   if (PRIVATE_KEY_HEADER.test(text)) return "[private-key evidence redacted]";
@@ -68,8 +68,11 @@ export function redact(text: string): string {
     .replace(/AKIA[0-9A-Z]{5,}/g, "[redacted]")
     .replace(/xox[baprs]-[A-Za-z0-9-]{5,}/g, "[redacted]")
     .replace(/((?:api[_-]?key|token|secret|password|passwd|AWS_SECRET_ACCESS_KEY|GOOGLE_APPLICATION_CREDENTIALS|SSH_AUTH_SOCK)\s*["']?\s*[:=]\s*["'])[^"']+/gi, "$1[redacted]")
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/g, "$1[redacted]")
-    .slice(0, 160);
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/g, "$1[redacted]");
+}
+
+export function redact(text: string): string {
+  return redactMetadata(text).slice(0, 160);
 }
 
 /** Helper for line-based rules: yield [lineNumber, lineText]. */

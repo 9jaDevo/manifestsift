@@ -1,3 +1,4 @@
+import { sanitizeReportMetadata } from "./report-metadata.ts";
 import { createHash } from "node:crypto";
 import { rules } from "./rules/index.ts";
 import { VERSION } from "./version.ts";
@@ -16,7 +17,8 @@ const LEVEL: Record<Severity, string> = {
  * fingerprints derived only from rule/file/line/evidence. Evidence is
  * sanitized for known credential patterns; review reports before sharing.
  */
-export function formatSarif(result: ScanResult): string {
+export function formatSarif(rawResult: ScanResult): string {
+  const result = sanitizeReportMetadata(rawResult);
   const sarif = {
     $schema:
       "https://json.schemastore.org/sarif-2.1.0.json",
@@ -43,7 +45,7 @@ export function formatSarif(result: ScanResult): string {
             })),
           },
         },
-        results: result.findings.map((f) => ({
+        results: result.findings.map((f, i) => ({
           ruleId: f.ruleId,
           level: LEVEL[f.severity],
           message: {
@@ -62,7 +64,7 @@ export function formatSarif(result: ScanResult): string {
           ],
           partialFingerprints: {
             "manifestsift/v1": createHash("sha256")
-              .update(`${f.ruleId}\0${f.file}\0${f.line}\0${f.evidence}`)
+              .update(`${f.ruleId}\0${rawResult.findings[i].file}\0${f.line}\0${f.evidence}`)
               .digest("hex"),
           },
           properties: { severity: f.severity },

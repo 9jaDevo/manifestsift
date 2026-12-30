@@ -1,3 +1,4 @@
+import { sanitizeReportMetadata } from "./report-metadata.ts";
 import type { Finding, ScanResult, Severity } from "./types.ts";
 import { VERSION } from "./version.ts";
 
@@ -27,7 +28,8 @@ function findingRow(f: Finding): string {
 </tr>`;
 }
 
-export function formatHtml(result: ScanResult): string {
+export function formatHtml(rawResult: ScanResult): string {
+  const result = sanitizeReportMetadata(rawResult);
   const s = result.summary;
   const grouped = SEVERITY_ORDER
     .map((severity) => ({ severity, items: result.findings.filter((f) => f.severity === severity) }))

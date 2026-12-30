@@ -41,7 +41,7 @@ export function parseConfig(text: string, source = "manifestsift.json"): Manifes
   try {
     data = JSON.parse(text);
   } catch (err) {
-    throw new ConfigError(`${source}: not valid JSON (${err instanceof Error ? err.message : String(err)})`);
+    throw new ConfigError(`${source}: not valid JSON (parser details omitted for report privacy)`);
   }
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     throw new ConfigError(`${source}: top level must be a JSON object`);

@@ -7,7 +7,8 @@ import { formatHtml } from "./html.ts";
 import { loadConfig, loadConfigFile, ConfigError, type LoadedConfig } from "./config.ts";
 import { createBaseline, loadBaseline, BaselineError } from "./baseline.ts";
 import { changedFiles, ChangedFilesError } from "./changed.ts";
-import { SEVERITY_RANK, type Severity } from "./types.ts";
+import { SEVERITY_RANK, redactMetadata, type Severity } from "./types.ts";
+import { sanitizeReportMetadata } from "./report-metadata.ts";
 
 export const HELP = `manifestsift — Offline security scanner for MCP configs and Agent Skills
 
@@ -133,8 +134,9 @@ async function scanRootDir(path: string): Promise<string> {
 
 export async function run(
   argv: string[],
-  io: { log: (s: string) => void; error: (s: string) => void } = console,
+  rawIo: { log: (s: string) => void; error: (s: string) => void } = console,
 ): Promise<number> {
+  const io = { log: (s: string) => rawIo.log(s), error: (s: string) => rawIo.error(redactMetadata(s)) };
   const args = argv.slice(2);
   if (args.includes("-h") || args.includes("--help")) { io.log(HELP); return 0; }
   if (args[0] !== "scan" && args[0] !== "baseline") { io.error(HELP); return 2; }
@@ -180,7 +182,7 @@ export async function run(
       const baseline = createBaseline(result.findings);
       await writeFile(outPath, `${JSON.stringify(baseline, null, 2)}\n`, "utf8");
       io.log(
-        `Wrote ${outPath}: ${baseline.entries.length} finding(s) baselined `
+        `Wrote ${redactMetadata(outPath)}: ${baseline.entries.length} finding(s) baselined `
         + `from ${result.filesScanned} file(s). Commit it; future scans suppress these `
         + `and fail only on new findings. Re-review entries within ${config?.baselineExpiryDays ?? 90} days.`,
       );
@@ -211,10 +213,10 @@ export async function run(
       await writeFile(parsed.html, formatHtml(result), "utf8");
     }
     io.log(parsed.sarif ? formatSarif(result)
-      : parsed.json ? JSON.stringify(result, null, 2)
+      : parsed.json ? JSON.stringify(sanitizeReportMetadata(result), null, 2)
       : formatReport(result));
     if (parsed.html && !parsed.json && !parsed.sarif) {
-      io.log(`HTML report written to ${parsed.html}`);
+      io.log(`HTML report written to ${redactMetadata(parsed.html)}`);
     }
 
     if (parsed.strictBaseline && result.baselineWarnings.length > 0) return 1;

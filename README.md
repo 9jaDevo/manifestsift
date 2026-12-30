@@ -67,7 +67,11 @@ node --experimental-strip-types src/cli.ts baseline .               # accept cur
 
 Exit codes: `0` clean/below threshold · `1` findings at/above `--fail-on`
 (default `high`) · `2` usage/IO error. Known credential patterns in finding evidence are redacted; this is not a
-complete sensitive-data scrubber. Review reports before sharing.
+complete sensitive-data scrubber. Known token patterns in serialized path,
+warning and ignore metadata are also masked; these displayed paths may no
+longer resolve in SARIF or other tools. Raw library results and operational
+baseline files preserve real paths for matching and may contain sensitive
+metadata. Review all outputs before sharing.
 
 ### What gets scanned
 

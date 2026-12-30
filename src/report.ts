@@ -1,10 +1,12 @@
+import { sanitizeReportMetadata } from "./report-metadata.ts";
 import type { ScanResult, Severity } from "./types.ts";
 
 const ICON: Record<Severity, string> = {
   critical: "🔴 CRITICAL", high: "🟠 HIGH", medium: "🟡 MEDIUM", low: "🔵 LOW",
 };
 
-export function formatReport(result: ScanResult): string {
+export function formatReport(rawResult: ScanResult): string {
+  const result = sanitizeReportMetadata(rawResult);
   const s = result.summary;
   const lines: string[] = [
     `ManifestSift scan — ${result.root}`,

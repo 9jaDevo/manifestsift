@@ -57,7 +57,7 @@ export function parseBaseline(text: string, source = "manifestsift-baseline.json
   try {
     data = JSON.parse(text);
   } catch (err) {
-    throw new BaselineError(`${source}: not valid JSON (${err instanceof Error ? err.message : String(err)})`);
+    throw new BaselineError(`${source}: not valid JSON (parser details omitted for report privacy)`);
   }
   const obj = data as Partial<BaselineFile> | null;
   if (typeof obj !== "object" || obj === null || obj.version !== 1 || !Array.isArray(obj.entries)) {
@@ -66,7 +66,7 @@ export function parseBaseline(text: string, source = "manifestsift-baseline.json
   for (const entry of obj.entries) {
     if (typeof entry?.fingerprint !== "string" || typeof entry?.ruleId !== "string"
         || typeof entry?.file !== "string" || typeof entry?.createdAt !== "string") {
-      throw new BaselineError(`${source}: malformed baseline entry ${JSON.stringify(entry)}`);
+      throw new BaselineError(`${source}: malformed baseline entry (details omitted for report privacy)`);
     }
   }
   return obj as BaselineFile;
