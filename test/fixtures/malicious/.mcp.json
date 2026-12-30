@@ -21,7 +21,7 @@
     },
     "container": {
       "command": "docker",
-      "args": ["run", "--privileged", "--network", "host", "--volume", "/var/run/docker.sock:/socket", "myimage:1.2.3"]
+      "args": ["run", "--runtime", "nvidia", "--privileged", "--network", "host", "--volume", "/var/run/docker.sock:/socket", "myimage:1.2.3"]
     },
     "remote": {
       "url": "http://mcp.example.com/sse"
