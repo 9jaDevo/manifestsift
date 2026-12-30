@@ -37,7 +37,7 @@ export async function collectFiles(
     if (!kind || isExcluded(rel, excludes)) return;
     if (only && !only.has(rel)) return;
     const info = await stat(abs);
-    if (info.size > MAX_BYTES) return;
+    if (info.size > MAX_BYTES) throw new Error(`recognized file "${rel}" exceeds the ${MAX_BYTES}-byte scan limit; scan incomplete`);
     out.push({ path: rel, kind, content: await readFile(abs, "utf8") });
   };
 

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { realpath } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
@@ -26,10 +27,11 @@ export async function changedFiles(
   ref = "HEAD",
   runner: GitRunner = defaultRunner,
 ): Promise<string[]> {
-  const absRoot = resolve(root);
+  let absRoot: string;
   let repoRoot: string;
   try {
-    repoRoot = (await runner(["rev-parse", "--show-toplevel"], absRoot)).trim();
+    absRoot = await realpath(resolve(root));
+    repoRoot = await realpath((await runner(["rev-parse", "--show-toplevel"], absRoot)).trim());
   } catch {
     throw new ChangedFilesError(
       `--changed-only needs a git repository, but "${root}" is not inside one (or git is not installed). `
@@ -38,14 +40,14 @@ export async function changedFiles(
   }
   let out: string;
   try {
-    out = await runner(["diff", "--name-only", ref], repoRoot);
+    out = await runner(["diff", "--name-only", "-z", ref, "--"], repoRoot);
   } catch (err) {
     throw new ChangedFilesError(
       `git diff --name-only ${ref} failed — is "${ref}" a valid ref? (${err instanceof Error ? err.message.split("\n")[0] : String(err)})`,
     );
   }
   const prefix = relative(repoRoot, absRoot).split(sep).join("/");
-  return out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+  return out.split("\0").filter(Boolean)
     .filter((p) => prefix === "" || p === prefix || p.startsWith(`${prefix}/`))
     .map((p) => (prefix === "" ? p : p.slice(prefix.length + 1)))
     .filter((p) => p.length > 0)

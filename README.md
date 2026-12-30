@@ -76,7 +76,7 @@ complete sensitive-data scrubber. Review reports before sharing.
 - Agent Skills: `SKILL.md` and `skills/*/*.md`
 
 `node_modules`, `.git`, `dist`, `coverage` are skipped; use
-`--exclude test,examples` to skip more.
+`--exclude test,examples` to skip more. A recognized file larger than 1,000,000 bytes returns an incomplete-scan error (exit 2) rather than silently passing.
 
 ## GitHub Action
 
